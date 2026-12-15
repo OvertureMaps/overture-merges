@@ -30,8 +30,8 @@ jobs:
     environment:
       name: ${{ github.event_name == 'workflow_dispatch' && format('testpypi-{0}', matrix.package) || format('pypi-{0}', matrix.package) }}
     permissions:
-      contents: read
-      id-token: write
+      contents: read # checkout; the release tag is pushed with the app token
+      id-token: write # PyPI/TestPyPI trusted publishing
     strategy:
       fail-fast: false
       matrix:
