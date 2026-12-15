@@ -1,0 +1,107 @@
+# Publish Python Packages
+
+name: Publish Python Packages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  detect-changes:
+    name: detect-changes
+    permissions:
+      contents: read
+    uses: $/.github/workflows/discover-packages.yml
+
+  release:
+    name: release ${{ matrix.package }}
+    needs: detect-changes
+    if: needs.detect-changes.outputs.packages != '[]'
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ github.event_name == 'workflow_dispatch' && format('testpypi-{0}', matrix.package) || format('pypi-{0}', matrix.package) }}
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.detect-changes.outputs.packages) }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ">=0.13.4"
+          enable-cache: false
+
+      - name: Generate release push token
+        if: github.event_name == 'push'
+        id: app-token
+        uses: OvertureMaps/workflows/.github/actions/releaser-token@b7c248ccc5c359f79d425e95207d7ebe0358ed80 # v1.0.4
+        with:
+          role-to-assume: arn:aws:iam::816069134238:role/gha-pull-requester-secrets-reader
+          secret-id: omf-github-terraform/pull-requester/pem
+          client-id: Iv23liiN80WEARreTV7m # https://github.com/apps/overture-pull-requester
+          repositories: overture-merges
+          permission-contents: write
+          permission-workflows: write
+          clear-aws-credentials: "true"
+
+      - name: Release ${{ matrix.package }}
+        id: release
+        if: github.event_name == 'push'
+        uses: python-semantic-release/python-semantic-release@b700dbeb1f431a0fcc30a79f3f0869407fe07278 # v10.7.0
+        with:
+          directory: packages/${{ matrix.package }}
+          github_token: ${{ steps.app-token.outputs.token }}
+          commit: "false"
+          tag: "true"
+          push: "true"
+          changelog: "false"
+          vcs_release: "true"
+          build: "false"
+
+      - name: Build package
+        if: github.event_name == 'push' && steps.release.outputs.released == 'true'
+        working-directory: packages/${{ matrix.package }}
+        run: uv build
+
+      - name: Build package (smoke test)
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: packages/${{ matrix.package }}
+        env:
+          SETUPTOOLS_SCM_PRETEND_VERSION: 0.0.0.dev${{ github.run_id }}${{ github.run_attempt }}
+        run: uv build
+
+      - name: Check package metadata
+        if: github.event_name == 'workflow_dispatch' || steps.release.outputs.released == 'true'
+        working-directory: packages/${{ matrix.package }}
+        run: uvx twine check --strict dist/*
+
+      - name: Publish to PyPI
+        if: github.event_name == 'push' && steps.release.outputs.released == 'true'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: packages/${{ matrix.package }}/dist
+
+      - name: Publish to Test PyPI (smoke test)
+        if: github.event_name == 'workflow_dispatch'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: packages/${{ matrix.package }}/dist
+          repository-url: https://test.pypi.org/legacy/

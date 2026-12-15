@@ -1,0 +1,81 @@
+# Test Python Packages
+
+name: Test Python
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detect-changes:
+    name: detect-changes
+    permissions:
+      contents: read
+    uses: $/.github/workflows/discover-packages.yml
+
+  test:
+    name: test ${{ matrix.package }}
+    needs: detect-changes
+    if: needs.detect-changes.outputs.packages != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.detect-changes.outputs.packages) }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: packages/${{ matrix.package }}/.python-version
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        working-directory: packages/${{ matrix.package }}
+        run: uv sync --extra dev
+
+      - name: Run tests
+        working-directory: packages/${{ matrix.package }}
+        run: uv run pytest -v --cov --cov-report=term-missing --cov-fail-under=95
+
+      - name: Build package
+        working-directory: packages/${{ matrix.package }}
+        run: uv build
+
+      - name: Check package metadata
+        working-directory: packages/${{ matrix.package }}
+        run: uvx twine check --strict dist/*
+
+  rollup-python-test-status:
+    name: rollup-python-test-status
+    runs-on: ubuntu-latest
+    permissions: {}
+    needs:
+      - detect-changes
+      - test
+    if: always()
+    steps:
+      - uses: lowlydba/are-we-good@6b10e5f2697555fbaf7f8f37ce38d4454c954a4c # v1.2.2
+        with:
+          jobs: ${{ toJSON(needs) }}

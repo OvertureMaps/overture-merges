@@ -1,55 +1,30 @@
-# Project Title
+# overture-merges
 
-Simple overview of use/purpose.
+![overture-merges: merge and validate Overture data](docs/assets/hero.svg)
 
-## Description
+[![Test Python](https://github.com/OvertureMaps/overture-merges/actions/workflows/test_python.yml/badge.svg?branch=main)](https://github.com/OvertureMaps/overture-merges/actions/workflows/test_python.yml)
+[![Lint](https://github.com/OvertureMaps/overture-merges/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/OvertureMaps/overture-merges/actions/workflows/lint.yml)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-4051CC?labelColor=001A39)](.python-version)
+[![uv](https://img.shields.io/badge/managed%20with-uv-0EC1BD?labelColor=001A39)](https://docs.astral.sh/uv/)
+[![Ruff](https://img.shields.io/badge/lint-ruff-0EC1BD?labelColor=001A39)](https://docs.astral.sh/ruff/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-05A5AF?labelColor=001A39)](LICENSE)
 
-An in-depth paragraph about your project and overview of use.
+Code for merging Overture data sets and validating merge results.
 
-## Getting Started
+A monorepo of independently versioned, independently published Python packages. Each directory under [`packages/`](packages) with a `pyproject.toml` and a `tests/` directory is one package.
 
-### Dependencies
+## What lives here (and what doesn't)
 
-* Describe any prerequisites, libraries, OS version, etc., needed before installing program.
-* ex. Windows 10
+Libraries for merging Overture data, running merge-specific data checks, and validating merged results. Each package is published to PyPI and consumed as a pinned version.
 
-### Installing
+Does not belong here:
 
-* How/where to download your program
-* Any modifications needed to be made to files/folders
+- DAGs, schedules and cloud topology: those live in the orchestration repos.
+- Theme-specific merges or checks: those live in the theme-specific packages or repos.
+- Infrastructure as code and deployment config.
+- Anything consumed via a git ref. Downstream consumption is published packages only.
 
-## Help
+## CI
 
-Any advise for common problems or issues.
-```
-command to run if program contains helper info
-```
-
-## Authors
-
-Contributors names and contact info
-
-ex. Dominique Pizzie
-ex. [@DomPizzie](https://twitter.com/dompizzie)
-
-## Version History
-
-* 0.2
-    * Various bug fixes and optimizations
-    * See [commit change]() or See [release history]()
-* 0.1
-    * Initial Release
-
-## Maintainers
-
-This repository uses `MAINTAINERS.md` files to track ownership for [LFX Insights](https://insights.linuxfoundation.org/docs/introduction/maintainers/) ingestion. LFX scans the full repository tree, so these files can live anywhere.
-
-To add a `MAINTAINERS.md` for a module or package, create it in the relevant directory using this format:
-
-```markdown
-# MAINTAINERS
-
-| Name     | GitHub Username | Role            | Affiliation |
-| -------- | --------------- | --------------- | ----------- |
-| Jane Doe | @janedoe        | Lead Maintainer | Org         |
-```
+- PR: [Test Python](.github/workflows/test_python.yml) tests, covers and builds every package that matches the package shape, and [Lint](.github/workflows/lint.yml) runs Ruff formatting, `ty` checks and a PEP 561 marker check across every package. DCO and PR title checks come from the org-level [Overture PR Checks](https://github.com/OvertureMaps/.github/blob/main/docs/pull-request-checks.md).
+- Merge to main: [Publish Python Packages](.github/workflows/publish_packages.yml) releases each changed package. PR titles must use Conventional Commits because PRs are squash-merged and the title decides the version bump.
